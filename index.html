@@ -2215,7 +2215,7 @@ $('#endF').addEventListener('submit',async e=>{
 
 /* ======================= 7. live room (sync between teacher and student) ======================= */
 const pend=[];let pumpT=0;
-function queue(topic,o){pend.push([topic,o]);if(!pumpT)pumpT=setInterval(()=>{const m=pend.shift();if(!m){clearInterval(pumpT);pumpT=0;return}if(room&&room.connected()&&JSON.stringify(m[1]).length<MSGMAX)room.emit(m[0],m[1]).catch(()=>{})},60)}
+function queue(topic,o){pend.push([topic,o]);if(!pumpT)pumpT=setInterval(()=>{const m=pend.shift();if(!m){clearInterval(pumpT);pumpT=0;return}const o=typeof m[1]==='function'?m[1]():m[1];if(o&&room&&room.connected()&&JSON.stringify(o).length<MSGMAX)room.emit(m[0],o).catch(()=>{})},60)}
 const answered=new Set();let myReq='',roomOff=false;
 let noLink=false;
 function linkWarn(){let el=$('#noLink');const t=ME.teacher&&VIEW==='live'&&!preview&&!hwMode&&room&&room.connected()&&!peers.some(p=>!p.sameTab&&p.kind==='viewer')&&Date.now()-liveAt>8000;const s=!ME.teacher&&noLink&&VIEW==='live'&&!hwMode&&!preview;
@@ -2225,8 +2225,10 @@ function linkWarn(){let el=$('#noLink');const t=ME.teacher&&VIEW==='live'&&!prev
 let liveAt=0;setInterval(linkWarn,3000);
 function requestSync(){if(hwMode)return;yRequest();myReq=rid();synced=false;room.emit('req',{rq:myReq,lesson:curLesson&&curLesson.id}).then(()=>{if(noLink){noLink=false;linkWarn()}},()=>{noLink=true;linkWarn()});setTimeout(()=>{synced=true},2500)}
 function sendFull(rq){
-  queue('ctl',{rq,lesson:curLesson.id,t:'meta',tab:S.tab,stars:S.stars,lock:S.lock,follow:S.follow,perm:S.perm,qt:S.qtime,rec:S.rec,tl:S.timerEnd?Math.max(0,S.timerEnd-Date.now()):0});
-  for(const t of tabs())queue('ctl',{t:'tabstate',tab:t.id,s:{place:S.place[t.id],check:S.check[t.id],quiz:S.quiz[t.id],jum:S.jum[t.id],wheel:S.wheel[t.id]&&{rot:S.wheel[t.id].rot,pick:S.wheel[t.id].pick},qb:S.qb[t.id],xo:S.xo[t.id]&&{cells:S.xo[t.id].cells,open:S.xo[t.id].open},mem:S.mem[t.id]&&{found:S.mem[t.id].found,moves:S.mem[t.id].moves},dice:S.dice[t.id]&&{n:S.dice[t.id].n,f:S.dice[t.id].f},dv:S.dv[t.id]&&{r:S.dv[t.id].r,win:S.dv[t.id].win,sc:S.dv[t.id].sc},sn:S.sn[t.id],bg:S.bg[t.id],ex:S.ex[t.id]}});
+  /* meta ve tabstate gönderildikleri anda hazırlanır (kuyruk 60 ms'de bir): kuyrukta beklerken öğretmen sekme değiştirirse eski durum yenisini ezmesin */
+  const lid=curLesson.id,ok=()=>curLesson&&curLesson.id===lid;
+  queue('ctl',()=>ok()&&{rq,lesson:lid,t:'meta',tab:S.tab,stars:S.stars,lock:S.lock,follow:S.follow,perm:S.perm,qt:S.qtime,rec:S.rec,tl:S.timerEnd?Math.max(0,S.timerEnd-Date.now()):0});
+  for(const t of tabs())queue('ctl',()=>ok()&&{t:'tabstate',tab:t.id,s:{place:S.place[t.id],check:S.check[t.id],quiz:S.quiz[t.id],jum:S.jum[t.id],wheel:S.wheel[t.id]&&{rot:S.wheel[t.id].rot,pick:S.wheel[t.id].pick},qb:S.qb[t.id],xo:S.xo[t.id]&&{cells:S.xo[t.id].cells,open:S.xo[t.id].open},mem:S.mem[t.id]&&{found:S.mem[t.id].found,moves:S.mem[t.id].moves},dice:S.dice[t.id]&&{n:S.dice[t.id].n,f:S.dice[t.id].f},dv:S.dv[t.id]&&{r:S.dv[t.id].r,win:S.dv[t.id].win,sc:S.dv[t.id].sc},sn:S.sn[t.id],bg:S.bg[t.id],ex:S.ex[t.id]}});
   const g=Object.keys(S.gone);for(let i=0;i<g.length&&i<400;i+=60)queue('op',{t:'erase',ids:g.slice(i,i+60)});
   for(const k in S.strokes){const s=S.strokes[k];queue('op',{t:'pts',id:k,tab:s.tab,c:s.c,w:s.w,k:s.k,o:s.o,p:s.p,full:1})}
   for(const k in S.notes)queue('op',{t:'note',id:k,n:S.notes[k]});
@@ -2548,7 +2550,7 @@ async function kpGate(){
 function gateLogin(){return new Promise(res=>{
   $('#gH').textContent='Hoş geldin';$('#gSub').textContent='Nasıl girmek istiyorsun?';
   $('#gSF').hidden=true;$('#gSNote').hidden=false;$('#gBub').textContent='Merhaba!';
-  gateShow(false);setTimeout(()=>$('#gMail').focus(),60);
+  gateShow(false);setTimeout(()=>{if(!$('#gTF').contains(document.activeElement))$('#gMail').focus()},60);
   $('#gTF').onsubmit=async e=>{e.preventDefault();const er=$('#gTErr'),b=$('#gTgo');er.textContent='';b.disabled=true;b.textContent='Giriş yapılıyor…';
     try{const ses=await kirpi.signIn($('#gMail').value.trim(),$('#gPass').value);
       if(((ses&&ses.user&&ses.user.app_metadata)||{}).role!=='teacher'){await kirpi.signOut().catch(()=>{});throw Object.assign(new Error('x'),{code:'not-teacher'})}
