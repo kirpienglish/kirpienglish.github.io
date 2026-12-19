@@ -147,8 +147,10 @@ label.l{font-size:13px;font-weight:500;color:var(--mut);display:block;margin:0 0
     <div class="card2">
       <h2>Öğrenciler</h2>
       <div class="stus" id="stuList"></div>
+      <div id="orphL"></div>
       <h3>Yeni öğrenci</h3>
-      <form id="stuF" class="row"><input class="in" id="stuN" placeholder="Ad" maxlength="30" style="flex:2" aria-label="Öğrenci adı"><input class="in" id="stuL" placeholder="Seviye (örn. 5. sınıf)" maxlength="30" style="flex:2" aria-label="Seviye"><button class="bt pri" style="flex:1">Ekle</button></form>
+      <form id="stuF" class="row"><input class="in" id="stuN" placeholder="Takma ad" maxlength="30" style="flex:2" aria-label="Öğrencinin takma adı" autocomplete="off"><input class="in" id="stuL" placeholder="Seviye (örn. 5. sınıf)" maxlength="30" style="flex:2" aria-label="Seviye"><button class="bt pri" style="flex:1">Ekle</button></form>
+      <p class="empty" style="font-size:13px;margin-top:6px">Gerçek ad yazma. Takma adın kime ait olduğunu kendi notunda tut.</p>
       <div class="row" id="kpOutRow" hidden style="justify-content:flex-end;margin-top:14px"><button type="button" class="bt sm" id="kpOut">Çıkış yap</button></div>
     </div>
     <div class="card2" id="stuDetail"></div>
@@ -787,8 +789,7 @@ body.mt #myArea{max-width:1000px}
       <div class="enKp"><img id="gKimg" alt=""><div class="enBub" id="gBub">Merhaba!</div></div>
       <p id="gSNote">Öğretmeninin gönderdiği giriş linkini aç. PIN'ini orada yazacaksın.</p>
       <form id="gSF" hidden>
-        <div id="gNameBox"><label for="gName">Adın</label><input id="gName" maxlength="24" autocomplete="given-name"></div>
-        <label for="gPin">PIN</label><input id="gPin" class="gPin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" required>
+                <label for="gPin">PIN</label><input id="gPin" class="gPin" inputmode="numeric" pattern="[0-9]{4}([0-9]{2})?" maxlength="6" autocomplete="one-time-code" required>
         <p class="gErr" id="gSErr" role="alert"></p>
         <button class="enBtn" id="gSgo">Gir</button>
       </form>
@@ -822,9 +823,9 @@ body.mt #myArea{max-width:1000px}
   <div id="endVoc"></div>
   <div class="row" style="justify-content:space-between;margin-top:10px"><span class="empty" id="endAiMsg" style="font-size:13px">Claude rapordan ders notunu ve veli mesajını yazsın, sonra düzenle.</span><button type="button" class="bt sm" id="endAi">✨ Özet oluştur</button></div>
   <label class="l" for="endNote">Ders notu (sadece sen görürsün)</label>
-  <textarea class="in" id="endNote" rows="4" maxlength="800" placeholder="Örn. past simple'da zorlandı, okuma iyiydi."></textarea>
+  <textarea class="in" id="endNote" rows="4" maxlength="800" placeholder="Örn. past simple'da zorlandı, okuma iyiydi. Gerçek ad ya da kişisel bilgi yazma."></textarea>
   <div class="row" style="justify-content:space-between;align-items:flex-end"><label class="l" for="endParent">Veliye mesaj</label><button type="button" class="bt sm" id="endCopy">Kopyala</button></div>
-  <textarea class="in" id="endParent" rows="4" maxlength="800" placeholder="WhatsApp'tan veliye göndereceğin kısa mesaj"></textarea>
+  <textarea class="in" id="endParent" rows="4" maxlength="800" placeholder="WhatsApp'tan veliye göndereceğin kısa mesaj. Gerçek ad ya da kişisel bilgi yazma."></textarea>
   <div class="row" style="justify-content:flex-end"><button type="button" class="bt" id="endCancel">Vazgeç</button><button class="bt pri">Raporu kaydet ve bitir</button></div>
 </form></div>
 
@@ -834,6 +835,7 @@ body.mt #myArea{max-width:1000px}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rid=()=>Math.random().toString(36).slice(2,10);
+const sidGen=()=>{const a=new Uint8Array(10);crypto.getRandomValues(a);return Array.from(a,x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('')};
 const W=1600,H=1000;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const PCOL=['#ff6b57','#2f6fed','#17a35a','#9b5de5','#f08a24','#0aa3b5'];
@@ -983,6 +985,8 @@ function renderPanel(){
   $('#liveBar').hidden=!L;if(L)$('#liveTxt').textContent='Canlı ders sürüyor: '+L.title;
   const list=students.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'tr'));
   if(!selStu&&list[0])selStu=list[0].id;
+  {const ol=lessons.filter(l=>!stuById(l.studentId)).sort((a,b)=>b.updated-a.updated);
+   setH($('#orphL'),ol.length?'<h3>Öğrencisi olmayan dersler</h3><p class="empty" style="font-size:13px">Silinen öğrencilerden kalan dersler. “Düzenle”den bir öğrenciye ata.</p>'+ol.map(l=>'<div class="les"><div class="t"><b>'+esc(l.title)+'</b><small>'+l.tabs.length+' sekme</small></div><div class="row"><button class="bt sm" data-edit="'+l.id+'">Düzenle</button><button class="bt sm dang" data-del="'+l.id+'">Sil</button></div></div>').join(''):'')}
   $('#stuList').innerHTML=list.length?list.map(s=>{const r=lastReport(s.id);const n=lessons.filter(l=>l.studentId===s.id).length;return '<button class="stu'+(s.id===selStu?' on':'')+'" data-stu="'+s.id+'"><span class="av" style="background:'+hue(s.name)+'">'+esc(String(s.name).slice(0,2).toUpperCase())+'</span><span><b>'+esc(s.name)+'</b><small>'+esc(s.level||'Seviye yok')+' · '+n+' ders'+(r?' · son: '+esc(fmtDate(r.date)):'')+'</small></span></button>'}).join(''):'<p class="empty">'+(dataNote||'Henüz öğrenci yok. Aşağıdan ilk öğrencini ekle.')+'</p>';
   const s=stuById(selStu);
   if(!s){$('#stuDetail').innerHTML='<h2>Hoş geldin</h2><p class="empty">Soldan bir öğrenci seç ya da yeni öğrenci ekle. Her öğrencinin dersleri ve ders raporları burada görünür.</p>';return}
@@ -994,7 +998,9 @@ function renderPanel(){
    +(nx?'<section class="pnext"><small>'+(nx.id===liveId?'Şu an canlı':'Sıradaki ders')+'</small><b>'+esc(nx.title)+'</b><p>'+nx.tabs.length+' etkinlik</p><div class="tdots">'+nx.tabs.map(t=>'<i style="background:'+TYPES[t.type].col+'" title="'+esc(t.title)+'"></i>').join('')+'</div><div class="row"><button class="bt" data-edit="'+nx.id+'">Düzenle</button><button class="bt pri" data-start="'+nx.id+'">'+(nx.id===liveId?'Derse dön':'Başlat')+'</button></div></section>':'<section class="pnext"><small>Sıradaki ders</small><b>Henüz ders yok</b><p>“Yeni ders” ile ilk dersi hazırla.</p></section>')
    +'<div class="pcards"><section class="pcard"><small>Son ders'+(r?' · '+esc(fmtDate(r.date)):'')+'</small>'+(r?'<p><b>'+esc(str(r.title,60))+'</b><br>'+(num(r.total,0,999)?(num(r.done,0,999)||0)+' / '+num(r.total,0,999)+' madde tamamlandı · ':'')+rw+' hata · '+(num(r.stars,0,999)||0)+' yıldız</p><div class="row">'+(r.parent?'<button class="bt sm" data-copytxt="'+esc(str(r.parent,800))+'">Veli mesajını kopyala</button>':'')+'<button class="bt sm" data-jump="pRep">Raporu aç</button></div>':'<p class="empty">Henüz rapor yok. Bir dersi “Dersi bitir” ile kapatınca burada görünür.</p>')+'</section>'
    +'<section class="pcard"><small>Ödev</small>'+(h0?'<p><b>'+esc(h0.title)+'</b><br>'+(!hr?'Henüz açılmadı':hr.status==='done'?'Gönderildi · '+(num(hr.done,0,999)||0)+' / '+(num(hr.total,0,999)||0)+' · '+(Array.isArray(hr.wrong)?hr.wrong.length:0)+' hata':'Çözüyor · '+(num(hr.done,0,999)||0)+' / '+(num(hr.total,0,999)||0))+'</p><div class="row"><button class="bt sm" data-jump="pHw">Ödevlere git</button></div>':'<p class="empty">Henüz ödev yok. Ders satırındaki “Ödev ver” ile gönderebilirsin.</p>')+'</section></div></div>';
-  $('#stuDetail').innerHTML='<div class="phead"><div><small>'+esc(s.level||'Seviye belirtilmedi')+' · '+ls.length+' ders</small><h2>'+esc(s.name)+'</h2></div><div class="row"><button class="bt dang sm" data-delstu="'+s.id+'">Öğrenciyi sil</button><button class="bt pri" id="newL">+ Yeni ders</button></div></div>'
+  const seen=Math.max(s.created||0,...binds.filter(x=>x.studentId===s.id).map(x=>num(x.upd,0,9e15)||0),...reports.filter(x=>x.studentId===s.id).map(x=>num(x.at,0,9e15)||0));
+  const idle=KP&&seen&&Date.now()-seen>90*864e5?'<p class="empty" style="background:#FFF4D6;border-radius:10px;padding:8px 12px;color:#5a4300">Bu öğrenci 3 aydır derse ya da alanına girmedi. Artık ders almıyorsa “Öğrenciyi tamamen sil” ile kayıtlarını silebilirsin.</p>':'';
+  $('#stuDetail').innerHTML=idle+'<div class="phead"><div><small>'+esc(s.level||'Seviye belirtilmedi')+' · '+ls.length+' ders</small><h2>'+esc(s.name)+'</h2></div><div class="row"><button class="bt dang sm" data-delstu="'+s.id+'">'+(KP?'Öğrenciyi tamamen sil':'Öğrenciyi sil')+'</button><button class="bt pri" id="newL">+ Yeni ders</button></div></div>'
   +pov
   +'<h3>Tüm dersler</h3>'+(ls.length?ls.map(l=>'<div class="les"><div class="t"><b>'+esc(l.title)+'</b><small>'+l.tabs.length+' sekme'+(l.id===liveId?' · şu an canlı':'')+'</small><div class="tdots">'+l.tabs.map(t=>'<i style="background:'+TYPES[t.type].col+'" title="'+esc(t.title)+'"></i>').join('')+'</div></div><div class="row"><button class="bt sm" data-edit="'+l.id+'">Düzenle</button><button class="bt sm" data-copy="'+l.id+'">Kopyala</button><button class="bt sm dang" data-del="'+l.id+'">Sil</button><button class="bt sm" data-hwgive="'+l.id+'">Ödev ver</button><button class="bt sm pri" data-start="'+l.id+'">Başlat</button></div></div>').join(''):'<p class="empty">Bu öğrenci için henüz ders yok. “Yeni ders” ile başla.</p>')
   +'<div id="pHw">'+hwPanelHTML(s)+'</div>'+areaPanelHTML(s)
@@ -1035,7 +1041,7 @@ function repHTML(r){
 }
 $('#stuF').addEventListener('submit',async e=>{
   e.preventDefault();const name=$('#stuN').value.trim().slice(0,30);if(!name)return;
-  const id=rid();try{await Store.put('students',id,{name,level:$('#stuL').value.trim().slice(0,30),created:Date.now()})}catch(err){alertMsg('Öğrenci kaydedilemedi.');return}
+  const id=sidGen();try{await Store.put('students',id,{name,level:$('#stuL').value.trim().slice(0,30),created:Date.now()})}catch(err){alertMsg('Öğrenci kaydedilemedi.');return}
   $('#stuN').value='';$('#stuL').value='';selStu=id;store.set('do2-stu',id);renderPanel();
 });
 $('#vPanel').addEventListener('click',async e=>{
@@ -1056,8 +1062,8 @@ $('#vPanel').addEventListener('click',async e=>{
   if(b.dataset.hwres){hwOpen=hwOpen==='res:'+b.dataset.hwres?'':'res:'+b.dataset.hwres;renderPanel();return}
   if(b.dataset.hwdel){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Emin misin?';setTimeout(()=>{delete b.dataset.armed;b.textContent='Sil'},3000);return}Store.del('homework',b.dataset.hwdel).catch(()=>{});return}
   if(b.dataset.del||b.dataset.delstu){
-    if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Emin misin?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=b.dataset.del?'Sil':'Öğrenciyi sil'}},3000);return}
-    try{if(b.dataset.del)await Store.del('lessons',b.dataset.del);else{await Store.del('students',b.dataset.delstu);if(KP)kirpi.client().then(c=>c.rpc('clear_student_pin',{p_student:b.dataset.delstu})).catch(()=>{});selStu=''}}catch(err){alertMsg('Silinemedi.')}
+    if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Emin misin?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=b.dataset.del?'Sil':(KP?'Öğrenciyi tamamen sil':'Öğrenciyi sil')}},3000);return}
+    try{if(b.dataset.del)await Store.del('lessons',b.dataset.del);else if(KP){const sid=b.dataset.delstu;const c=await kirpi.client();const {error}=await c.rpc('delete_student',{p_student:sid});if(error)throw error;await Store.del('students',sid).catch(()=>{});selStu=''}else{await Store.del('students',b.dataset.delstu);selStu=''}}catch(err){alertMsg(KP?'Öğrenci silinemedi. Tekrar dene.':'Silinemedi.')}
   }
 });
 function alertMsg(t){const s=$('#eSaved');if(VIEW==='edit'){s.textContent=t;return}$('#hMid').textContent=t;setTimeout(renderHead,3000)}
@@ -1067,7 +1073,7 @@ function openEditor(L,isNew){draft=JSON.parse(JSON.stringify(L));selTab=0;dirty=
 function renderEdit(){
   if(!draft)return;
   $('#eTitle').value=draft.title;$('#eMeet').value=draft.meet||'';
-  $('#eStu').innerHTML=students.map(s=>'<option value="'+s.id+'"'+(s.id===draft.studentId?' selected':'')+'>'+esc(s.name)+'</option>').join('')||'<option value="">Önce öğrenci ekle</option>';
+  $('#eStu').innerHTML=(students.length&&!stuById(draft.studentId)?'<option value="" selected>Öğrenci seç</option>':'')+students.map(s=>'<option value="'+s.id+'"'+(s.id===draft.studentId?' selected':'')+'>'+esc(s.name)+'</option>').join('')||'<option value="">Önce öğrenci ekle</option>';
   $('#eSaved').textContent=dirty?'Kaydedilmemiş değişiklik var':(draft.updated?'Kaydedildi':'');
   renderTabList();renderTabEdit();
   const FAV=[['match','Kelime ile karşılığı ya da resmi'],['tf','Cümle doğru mu, yanlış mı'],['quiz','Soru ve seçenekler'],['fill','Cümledeki boşluğu doldur'],['qboard','Sırayla kutu aç, soruyu cevapla'],['board','Boş çizim tahtası']];
@@ -2479,7 +2485,7 @@ function watchData(){
   });
   if(!ME.teacher){Store.subDoc('hwres',hwAcct,d=>{hwres=d?[d]:[];if(hwMode&&d&&d.items)hwMode.mine=d.items;renderWaitHw()});return}
   const err=code=>{dataNote=code==='slow'?'Veriler yüklenemiyor, bağlantını kontrol et.':'Veriler okunamadı.';renderPanel()};
-  Store.sub('students',a=>{students=a.filter(s=>okId(s.id)&&typeof s.name==='string').map(s=>({id:s.id,name:str(s.name,30),level:str(s.level,30)}));dataNote='';renderPanel();if(VIEW==='edit')renderEdit()},err);
+  Store.sub('students',a=>{students=a.filter(s=>okId(s.id)&&typeof s.name==='string').map(s=>({id:s.id,name:str(s.name,30),level:str(s.level,30),created:num(s.created,0,9e15)||0}));dataNote='';renderPanel();if(VIEW==='edit')renderEdit()},err);
   Store.sub('lessons',a=>{lessons=a.map(d=>cleanLesson(d.id,d)).filter(Boolean);
     if(curLesson&&VIEW==='live'&&!preview){const L=lessonById(curLesson.id);if(L){curLesson=L;sched()}}renderPanel()},err);
   Store.sub('reports',a=>{reports=a.filter(r=>okId(r.studentId));renderPanel();ftSync()},err);
@@ -2506,7 +2512,7 @@ function askEntry(){return new Promise(res=>{const E=$('#entry'),lock=isAdmin===
 
 /* ---------- giriş linki + PIN (öğretmen paneli, site) ---------- */
 let pinSid='',pinMsg='';
-function newPin(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(a[0]%10000).padStart(4,'0')}
+function newPin(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(a[0]%1000000).padStart(6,'0')}
 async function openPin(sid){const s=stuById(sid);if(!s)return;pinSid=sid;pinMsg='';
   const link=APP_URL+'#alan-'+sid;$('#pinLinkI').value=link;$('#pinInfo').textContent=s.name+' bu linki açıp PIN\'i yazınca girer. Cihaz hatırlar; aynı cihazda PIN bir daha sorulmaz.';
   $('#pinNew').hidden=true;$('#pinMsgB').hidden=true;$('#pinErr').textContent='';$('#pinMake').hidden=false;$('#pinMake').textContent='PIN oluştur';$('#pinState').textContent='Durum yükleniyor…';$('#pinDlg').hidden=false;
@@ -2522,7 +2528,7 @@ $('#pinF').addEventListener('submit',async e=>{e.preventDefault();const b=$('#pi
   try{const c=await kirpi.client();const {error}=await c.rpc('set_student_pin',{p_student:sid,p_pin:pin});if(error)throw error;
     $('#pinV').textContent=pin;$('#pinNew').hidden=false;b.hidden=true;$('#pinMsgB').hidden=false;
     $('#pinState').textContent='Yeni PIN hazır. Eski PIN artık geçersiz.';
-    pinMsg='Merhaba '+s.name+'! Kirpi English giriş linkin:\n'+$('#pinLinkI').value+'\nPIN: '+pin+'\nLinki açıp PIN\'ini bir kez yazman yeterli; bu cihaz seni hatırlar.'}
+    pinMsg='Merhaba '+s.name+'! Kirpi English giriş linkin:\n'+$('#pinLinkI').value+'\nPIN: '+pin+'\nLinki açıp PIN\'ini bir kez yazman yeterli; bu cihaz seni hatırlar.\n\nVeliye bilgi: Kirpi English\'te öğrencinin adı, e-postası ya da telefonu tutulmaz. Sistemde yalnızca takma adı ve ders ilerlemesi (etkinlikler, ödevler, kelimeler, ders notları) bulunur. Veriler Supabase\'in Avrupa (Frankfurt) sunucusunda saklanır. İsterseniz öğretmene yazmanız yeterli; tüm kayıtlar silinir.'}
   catch(err){$('#pinErr').textContent='PIN oluşturulamadı. Tekrar dene.'}
   finally{b.disabled=false}});
 $('#pinLinkB').addEventListener('click',e=>copyText($('#pinLinkI').value,e.target));
@@ -2552,21 +2558,21 @@ function gateLogin(){return new Promise(res=>{
 function gatePin(sid){return new Promise(res=>{
   $('#gH').textContent='Derse hoş geldin';$('#gSub').textContent='Öğretmeninin verdiği PIN ile gir';
   $('#gSNote').hidden=true;$('#gSF').hidden=false;$('#gSErr').textContent='';
-  const nm=$('#gName'),pin=$('#gPin'),known=store.get('do-name')||'';nm.value=known;$('#gNameBox').hidden=!!known;
-  $('#gBub').textContent=known?'Tekrar hoş geldin, '+known+'! PIN\'ini yaz.':'Merhaba! Adını ve PIN\'ini yaz.';
-  nm.oninput=()=>{const v=nm.value.trim();$('#gBub').textContent=v?'Merhaba '+v.slice(0,24)+'! PIN\'ini yaz.':'Merhaba! Adını ve PIN\'ini yaz.'};
-  pin.oninput=()=>{pin.value=pin.value.replace(/\D/g,'').slice(0,4)};
-  gateShow(true);setTimeout(()=>(known?pin:nm).focus(),60);
-  $('#gSF').onsubmit=async e=>{e.preventDefault();const er=$('#gSErr'),b=$('#gSgo'),v=nm.value.trim().slice(0,24);er.textContent='';
-    if(!v){nm.focus();er.textContent='Adını yaz.';return}
-    if(!/^\d{4}$/.test(pin.value)){pin.focus();er.textContent='PIN 4 rakam.';return}
+  const pin=$('#gPin');
+  $('#gBub').textContent='Merhaba! PIN\'ini yaz.';
+  pin.oninput=()=>{pin.value=pin.value.replace(/\D/g,'').slice(0,6)};
+  gateShow(true);setTimeout(()=>pin.focus(),60);
+  $('#gSF').onsubmit=async e=>{e.preventDefault();const er=$('#gSErr'),b=$('#gSgo');er.textContent='';
+    if(!/^\d{4}(\d{2})?$/.test(pin.value)){pin.focus();er.textContent='PIN 6 rakam.';return}
     b.disabled=true;b.textContent='Giriliyor…';
-    try{await kirpi.joinWithPin(sid,pin.value);ME.name=v;store.set('do-name',v);$('#gate').hidden=true;res()}
+    try{await kirpi.joinWithPin(sid,pin.value);$('#gate').hidden=true;res()}
     catch(err){pin.value='';pin.focus();
       if(err.code==='wrong')er.textContent='PIN yanlış.'+(err.left>0?' '+err.left+' hakkın kaldı.':'');
       else if(err.code==='locked'){let t='';try{t=new Date(err.until).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}catch(x){}er.textContent='Çok fazla yanlış deneme. '+(t?t+'\'de':'10 dakika sonra')+' tekrar dene.'}
       else er.textContent='Giriş olmadı. Bağlantını kontrol edip tekrar dene.'}
     finally{b.disabled=false;b.textContent='Gir'}}})}
+// Sitede öğrencinin adı: öğretmenin verdiği takma ad (students/<id>, öğrenci yalnız kendi kaydını okur)
+async function kpNick(sid){try{const c=await kirpi.client();const {data}=await c.from('docs').select('data').eq('col','students').eq('id',sid).maybeSingle();const n=data&&data.data&&typeof data.data.name==='string'?data.data.name.trim().slice(0,24):'';if(n){ME.name=n;store.set('do-name',n)}}catch(e){}}
 async function kpSignOut(){try{await kirpi.signOut()}catch(e){}location.hash='';location.reload()}
 async function boot(){
   const cl=window.claude;let db=null;CLH=cl||null;
@@ -2581,7 +2587,8 @@ async function boot(){
   let entered=false;
   if(!KP&&!/^#(ogrenci$|odev-|alan-)/.test(location.hash)){const ch=await askEntry();entered=true;if(ch==='s'){isAdmin=isAdmin===null?null:false;ME.teacher=false}else if(isAdmin===null)ME.teacher=true}
   if(isAdmin!==null)ME.teacher=isAdmin;
-  if(ME.teacher&&(isAdmin||entered)){ME.name=ME.name||'Öğretmen'}else if(!entered&&(!ME.name||isAdmin===null))await askName();
+  if(KP&&!ME.teacher&&kpSid){await kpNick(kpSid);ME.name=ME.name||'Öğrenci'}
+  else if(ME.teacher&&(isAdmin||entered)){ME.name=ME.name||'Öğretmen'}else if(!entered&&(!ME.name||isAdmin===null))await askName();
   ME.color=hue(ME.name);
   ME.uid=ME.teacher?'T':(store.get('do-uid')||(()=>{const v='s'+rid();store.set('do-uid',v);return v})());
   if(room)wireRoom();
